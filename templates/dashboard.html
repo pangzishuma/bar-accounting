@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% set active_nav = 'dashboard' %}
+{% block title %}首页概览 - 酒吧记账{% endblock %}
+{% block page_title %}首页概览{% endblock %}
+
+{% block content %}
+
+<!-- ─── Summary Cards ────────────────────────────────────────── -->
+<div class="summary-grid">
+  <div class="summary-card income">
+    <div class="label">今日收入</div>
+    <div class="value">¥{{ "%.2f"|format(today_income) }}</div>
+    <div class="sub">已到账总金额</div>
+  </div>
+  <div class="summary-card expense">
+    <div class="label">今日支出</div>
+    <div class="value">¥{{ "%.2f"|format(today_expense) }}</div>
+    <div class="sub">已支出总金额</div>
+  </div>
+  <div class="summary-card net">
+    <div class="label">今日净现金流</div>
+    <div class="value">¥{{ "%.2f"|format(net) }}</div>
+    <div class="sub">收入 - 支出</div>
+  </div>
+  <div class="summary-card receivable">
+    <div class="label">待收挂账</div>
+    <div class="value">¥{{ "%.2f"|format(total_receivable) }}</div>
+    <div class="sub">未还总额</div>
+  </div>
+</div>
+
+<!-- ─── Account Balances ─────────────────────────────────────── -->
+<div class="summary-grid">
+  {% for acct in accounts %}
+  <div class="summary-card bank">
+    <div class="label">
+      {% if acct.account_type == 'bank' %}🏦{% elif acct.account_type == 'cash' %}💵{% else %}📱{% endif %}
+      {{ acct.name }}
+    </div>
+    <div class="value">¥{{ "%.2f"|format(acct.balance) }}</div>
+    <div class="sub">
+      {% if acct.bank_name %}{{ acct.bank_name }} · {{ acct.card_no }}{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- ─── Charts + Recent ──────────────────────────────────────── -->
+<div class="dash-grid">
+  <!-- Income/Expense by Category (Today) -->
+  <div class="card">
+    <div class="card-header"><h3>今日收入明细</h3></div>
+    <div class="card-body">
+      {% if income_by_cat %}
+      <table>
+        <thead><tr><th>来源</th><th class="text-right">金额</th></tr></thead>
+        <tbody>
+          {% for name, amt in income_by_cat %}
+          <tr><td>{{ name }}</td><td class="text-right amount-income">¥{{ "%.2f"|format(amt) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state"><p>今天还没有收入记录</p></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3>今日支出明细</h3></div>
+    <div class="card-body">
+      {% if expense_by_cat %}
+      <table>
+        <thead><tr><th>类别</th><th class="text-right">金额</th></tr></thead>
+        <tbody>
+          {% for name, amt in expense_by_cat %}
+          <tr><td>{{ name }}</td><td class="text-right amount-expense">¥{{ "%.2f"|format(amt) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state"><p>今天还没有支出记录</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="dash-grid">
+  <!-- Last 7 Days Trend -->
+  <div class="card">
+    <div class="card-header"><h3>近7天趋势</h3></div>
+    <div class="card-body">
+      <div class="chart-container">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pending Receivables -->
+  <div class="card">
+    <div class="card-header"><h3>待收挂账</h3></div>
+    <div class="card-body">
+      {% if pending_receivables %}
+      <table>
+        <thead><tr><th>客户</th><th class="text-right">未还</th><th>状态</th></tr></thead>
+        <tbody>
+          {% for r in pending_receivables[:5] %}
+          <tr>
+            <td>{{ r.customer_name }}</td>
+            <td class="text-right">¥{{ "%.2f"|format(r.remaining) }}</td>
+            <td><span class="tag tag-{{ r.status }}">{{ '部分还款' if r.status == 'partial' else '未还' }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state"><p>没有待收挂账</p></div>
+      {% endif %}
+      <div class="text-right mt-12">
+        <a href="/receivables" class="btn btn-sm btn-outline">查看全部 →</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Transactions -->
+<div class="card">
+  <div class="card-header">
+    <h3>最近收支记录</h3>
+    <a href="/transactions" class="btn btn-sm btn-outline">查看全部</a>
+  </div>
+  <div class="card-body">
+    {% if recent %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>日期</th><th>类型</th><th>分类</th><th class="text-right">金额</th>
+            <th>账户</th><th>说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in recent %}
+          <tr>
+            <td>{{ t.date.strftime('%m/%d') }}</td>
+            <td>
+              {% if t.trans_type == 'income' %}
+              <span class="tag tag-income">收入</span>
+              {% else %}
+              <span class="tag tag-expense">支出</span>
+              {% endif %}
+            </td>
+            <td>{{ t.category.name if t.category else '-' }}</td>
+            <td class="text-right {{ 'amount-income' if t.trans_type == 'income' else 'amount-expense' }}">
+              {{ '%+.2f'|format(t.amount if t.trans_type == 'income' else -t.amount) }}
+            </td>
+            <td>{{ t.bank_account.name if t.bank_account else '-' }}</td>
+            <td class="text-muted text-sm">{{ t.description[:20] if t.description else '-' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon">📋</div>
+      <p>还没有收支记录，<a href="/transactions/new">去记一笔</a></p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ─── Trend Chart ──────────────────────────────────────────────
+const ctx = document.getElementById('trendChart').getContext('2d');
+new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: {{ trend_labels|tojson }},
+    datasets: [{
+      label: '收入',
+      data: {{ trend_income|tojson }},
+      borderColor: '#16a34a',
+      backgroundColor: 'rgba(22,163,74,0.08)',
+      fill: true,
+      tension: 0.3,
+      pointRadius: 3,
+      borderWidth: 2
+    }, {
+      label: '支出',
+      data: {{ trend_expense|tojson }},
+      borderColor: '#dc2626',
+      backgroundColor: 'rgba(220,38,38,0.08)',
+      fill: true,
+      tension: 0.3,
+      pointRadius: 3,
+      borderWidth: 2
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'top', labels: { boxWidth: 12, padding: 12, font: { size: 11 } } }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: { font: { size: 10 }, callback: function(v) { return '¥' + v.toFixed(0); } },
+        grid: { color: 'rgba(0,0,0,0.04)' }
+      },
+      x: {
+        ticks: { font: { size: 10 } },
+        grid: { display: false }
+      }
+    }
+  }
+});
+</script>
+{% endblock %}

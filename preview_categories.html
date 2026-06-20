@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>收支分类 - 酒吧记账</title>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/css/style.css">
+  
+</head>
+<body>
+
+<!-- ─── Sidebar ──────────────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <h1>🍸 酒吧记账</h1>
+    <div class="subtitle">每日收支 &amp; 资金管理</div>
+  </div>
+  <nav class="sidebar-nav">
+    <a href="/" class="nav-item ">
+      <span class="nav-icon" data-lucide="layout-dashboard"></span>
+      <span>首页概览</span>
+    </a>
+    <a href="/transactions" class="nav-item ">
+      <span class="nav-icon" data-lucide="receipt"></span>
+      <span>收支流水</span>
+    </a>
+    <a href="/accounts" class="nav-item ">
+      <span class="nav-icon" data-lucide="landmark"></span>
+      <span>银行账户</span>
+    </a>
+    <a href="/categories" class="nav-item active">
+      <span class="nav-icon" data-lucide="tags"></span>
+      <span>收支分类</span>
+    </a>
+    <a href="/suppliers" class="nav-item ">
+      <span class="nav-icon" data-lucide="truck"></span>
+      <span>供应商</span>
+    </a>
+    <a href="/receivables" class="nav-item ">
+      <span class="nav-icon" data-lucide="handshake"></span>
+      <span>客户挂账</span>
+    </a>
+    <a href="/reports" class="nav-item ">
+      <span class="nav-icon" data-lucide="bar-chart-3"></span>
+      <span>月度报表</span>
+    </a>
+  </nav>
+</aside>
+
+<!-- ─── Main Content ─────────────────────────────────────────── -->
+<div class="main">
+  <header class="topbar">
+    <h2>收支分类管理</h2>
+    <div class="topbar-right">
+      <span class="today-date" id="todayDisplay"></span>
+    </div>
+  </header>
+
+  <div class="content">
+    
+      
+    
+
+    
+
+<div class="flex items-center justify-between mb-12">
+  <div class="text-muted text-sm">在这里管理收入和支出的分类，新增、编辑、删除均可</div>
+  <button class="btn btn-primary" onclick="openModal('addModal')">
+    <span data-lucide="plus" style="width:16px;height:16px"></span>
+    添加分类
+  </button>
+</div>
+
+<div class="dash-grid">
+  <!-- Income Categories -->
+  <div class="card">
+    <div class="card-header"><h3>收入分类</h3></div>
+    <div class="card-body">
+      
+      <table>
+        <thead><tr><th>名称</th><th>排序</th><th>操作</th></tr></thead>
+        <tbody>
+          
+          <tr>
+            <td>美团到账</td>
+            <td class="text-muted text-sm">0</td>
+            <td>
+              <div class="flex gap-8">
+                <button class="btn btn-sm btn-outline" onclick="openEditCat(1, '美团到账')">编辑</button>
+                <form id="del-1" action="/categories/1/delete" method="POST" style="display:inline">
+                  <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除？如果分类下有交易记录则无法删除。', 'del-1')">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          
+          <tr>
+            <td>大众点评</td>
+            <td class="text-muted text-sm">1</td>
+            <td>
+              <div class="flex gap-8">
+                <button class="btn btn-sm btn-outline" onclick="openEditCat(2, '大众点评')">编辑</button>
+                <form id="del-2" action="/categories/2/delete" method="POST" style="display:inline">
+                  <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除？如果分类下有交易记录则无法删除。', 'del-2')">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          
+          <tr>
+            <td>微信转账</td>
+            <td class="text-muted text-sm">2</td>
+            <td>
+              <div class="flex gap-8">
+                <button class="btn btn-sm btn-outline" onclick="openEditCat(3, '微信转账')">编辑</button>
+                <form id="del-3" action="/categories/3/delete" method="POST" style="display:inline">
+                  <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除？如果分类下有交易记录则无法删除。', 'del-3')">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          
+          <tr>
+            <td>现金收款</td>
+            <td class="text-muted text-sm">3</td>
+            <td>
+              <div class="flex gap-8">
+                <button class="btn btn-sm btn-outline" onclick="openEditCat(4, '现金收款')">编辑</button>
+                <form id="del-4" action="/categories/4/delete" method="POST" style="display:inline">
+                  <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除？如果分类下有交易记录则无法删除。', 'del-4')">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          
+        </tbody>
+      </table>
+      
+    </div>
+  </div>
+
+  <!-- Expense Categories -->
+  <div class="card">
+    <div class="card-header"><h3>支出分类</h3></div>
+    <div class="card-body">
+      
+      <table>
+        <thead><tr><th>名称</th><th>排序</th><th>操作</th></tr></thead>
+        <tbody>
+          
+          <tr>
+            <td>小吃/食材</td>
+            <td class="text-muted text-sm">0</td>
+            <td>
+              <div class="flex gap-8">
+                <button class="btn btn-sm btn-outline" onclick="openEditCat(5, '小吃/食材')">编辑</button>
+                <form id="del-5" action="/categories/5/delete" method="POST" style="display:inline">
+                  <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除？', 'del-5')">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          
+          <tr>
+            <td>酒水进货</td>
+            <td class="text-muted text-sm">1</td>
+            <td>
+              <div class="flex gap-8">
+                <button class="btn btn-sm btn-outline" onclick="openEditCat(6, '酒水进货')">编辑</button>
+                <form id="del-6" action="/categories/6/delete" method="POST" style="display:inline">
+                  <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除？', 'del-6')">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          
+          <tr>
+            <td>水电燃气</td>
+            <td class="text-muted text-sm">2</td>
+            <td>
+              <div class="flex gap-8">
+                <button class="btn btn-sm btn-outline" onclick="openEditCat(7, '水电燃气')">编辑</button>
+                <form id="del-7" action="/categories/7/delete" method="POST" style="display:inline">
+                  <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除？', 'del-7')">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          
+          <tr>
+            <td>房租</td>
+            <td class="text-muted text-sm">3</td>
+            <td>
+              <div class="flex gap-8">
+                <button class="btn btn-sm btn-outline" onclick="openEditCat(8, '房租')">编辑</button>
+                <form id="del-8" action="/categories/8/delete" method="POST" style="display:inline">
+                  <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除？', 'del-8')">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          
+          <tr>
+            <td>人工</td>
+            <td class="text-muted text-sm">4</td>
+            <td>
+              <div class="flex gap-8">
+                <button class="btn btn-sm btn-outline" onclick="openEditCat(9, '人工')">编辑</button>
+                <form id="del-9" action="/categories/9/delete" method="POST" style="display:inline">
+                  <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除？', 'del-9')">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          
+          <tr>
+            <td>营销推广</td>
+            <td class="text-muted text-sm">5</td>
+            <td>
+              <div class="flex gap-8">
+                <button class="btn btn-sm btn-outline" onclick="openEditCat(10, '营销推广')">编辑</button>
+                <form id="del-10" action="/categories/10/delete" method="POST" style="display:inline">
+                  <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除？', 'del-10')">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          
+          <tr>
+            <td>杂项</td>
+            <td class="text-muted text-sm">6</td>
+            <td>
+              <div class="flex gap-8">
+                <button class="btn btn-sm btn-outline" onclick="openEditCat(11, '杂项')">编辑</button>
+                <form id="del-11" action="/categories/11/delete" method="POST" style="display:inline">
+                  <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除？', 'del-11')">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          
+        </tbody>
+      </table>
+      
+    </div>
+  </div>
+</div>
+
+<!-- Add Modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>添加分类</h3>
+      <button class="modal-close" onclick="closeModal('addModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="/categories/new">
+        <div class="form-group">
+          <label>分类名称</label>
+          <input type="text" name="name" class="form-control" required placeholder="例: 酒水进货">
+        </div>
+        <div class="form-group">
+          <label>类型</label>
+          <select name="trans_type" class="form-control">
+            <option value="income">收入</option>
+            <option value="expense">支出</option>
+          </select>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">添加</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('addModal')">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>编辑分类</h3>
+      <button class="modal-close" onclick="closeModal('editModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="" id="editCatForm">
+        <div class="form-group">
+          <label>分类名称</label>
+          <input type="text" name="name" id="editCatName" class="form-control" required>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">保存</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('editModal')">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+
+  </div>
+</div>
+
+<script src="/static/js/main.js"></script>
+<script>
+  // Initialize lucide icons
+  lucide.createIcons();
+
+  // Show today's date in Chinese format
+  const now = new Date();
+  const days = ['日', '一', '二', '三', '四', '五', '六'];
+  document.getElementById('todayDisplay').textContent =
+    now.getFullYear() + '年' + (now.getMonth()+1) + '月' + now.getDate() + '日 星期' + days[now.getDay()];
+</script>
+
+<script>
+function openEditCat(id, name) {
+  document.getElementById('editCatForm').action = '/categories/' + id + '/edit';
+  document.getElementById('editCatName').value = name;
+  openModal('editModal');
+}
+</script>
+
+</body>
+</html>

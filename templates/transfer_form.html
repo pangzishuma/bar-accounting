@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% set active_nav = 'transfer' %}
+{% block title %}账户转账 - 酒吧记账{% endblock %}
+{% block page_title %}账户转账{% endblock %}
+
+{% block content %}
+
+<div class="card" style="max-width:500px;">
+  <div class="card-body">
+    <form method="POST">
+      <div class="form-group">
+        <label>转出账户</label>
+        <select name="from_account_id" class="form-control" required>
+          <option value="">请选择转出账户</option>
+          {% for a in accounts %}
+          <option value="{{ a.id }}">
+            {% if a.account_type == 'bank' %}🏦{% elif a.account_type == 'cash' %}💵{% else %}📱{% endif %}
+            {{ a.name }} (余额: ¥{{ "%.2f"|format(a.balance) }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>转入账户</label>
+        <select name="to_account_id" class="form-control" required>
+          <option value="">请选择转入账户</option>
+          {% for a in accounts %}
+          <option value="{{ a.id }}">
+            {% if a.account_type == 'bank' %}🏦{% elif a.account_type == 'cash' %}💵{% else %}📱{% endif %}
+            {{ a.name }} (余额: ¥{{ "%.2f"|format(a.balance) }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>转账金额 (¥)</label>
+          <input type="number" name="amount" class="form-control" step="0.01" min="0.01" placeholder="0.00" required>
+        </div>
+        <div class="form-group">
+          <label>日期</label>
+          <input type="date" name="date" class="form-control" value="{{ today }}">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>备注</label>
+        <textarea name="description" class="form-control" placeholder="转账原因说明"></textarea>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">
+          <span data-lucide="arrow-left-right" style="width:16px;height:16px"></span>
+          确认转账
+        </button>
+        <a href="/transactions" class="btn btn-outline">取消</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}

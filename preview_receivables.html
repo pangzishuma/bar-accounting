@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>客户挂账 - 酒吧记账</title>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/css/style.css">
+  
+</head>
+<body>
+
+<!-- ─── Sidebar ──────────────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <h1>🍸 酒吧记账</h1>
+    <div class="subtitle">每日收支 &amp; 资金管理</div>
+  </div>
+  <nav class="sidebar-nav">
+    <a href="/" class="nav-item ">
+      <span class="nav-icon" data-lucide="layout-dashboard"></span>
+      <span>首页概览</span>
+    </a>
+    <a href="/transactions" class="nav-item ">
+      <span class="nav-icon" data-lucide="receipt"></span>
+      <span>收支流水</span>
+    </a>
+    <a href="/accounts" class="nav-item ">
+      <span class="nav-icon" data-lucide="landmark"></span>
+      <span>银行账户</span>
+    </a>
+    <a href="/categories" class="nav-item ">
+      <span class="nav-icon" data-lucide="tags"></span>
+      <span>收支分类</span>
+    </a>
+    <a href="/suppliers" class="nav-item ">
+      <span class="nav-icon" data-lucide="truck"></span>
+      <span>供应商</span>
+    </a>
+    <a href="/receivables" class="nav-item active">
+      <span class="nav-icon" data-lucide="handshake"></span>
+      <span>客户挂账</span>
+    </a>
+    <a href="/reports" class="nav-item ">
+      <span class="nav-icon" data-lucide="bar-chart-3"></span>
+      <span>月度报表</span>
+    </a>
+  </nav>
+</aside>
+
+<!-- ─── Main Content ─────────────────────────────────────────── -->
+<div class="main">
+  <header class="topbar">
+    <h2>客户挂账管理</h2>
+    <div class="topbar-right">
+      <span class="today-date" id="todayDisplay"></span>
+    </div>
+  </header>
+
+  <div class="content">
+    
+      
+    
+
+    
+
+<div class="summary-grid">
+  <div class="summary-card receivable">
+    <div class="label">待收总额</div>
+    <div class="value">¥0.00</div>
+    <div class="sub">所有未还清的挂账合计</div>
+  </div>
+  <div class="summary-card bank" style="grid-column:span 2;">
+    <div class="label">快速操作</div>
+    <div class="flex gap-8" style="margin-top:8px;">
+      <button class="btn btn-primary" onclick="openModal('addModal')">
+        <span data-lucide="plus" style="width:16px;height:16px"></span>
+        新增挂账
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Filter -->
+<form class="filter-bar" method="GET">
+  <select name="status" class="form-control" onchange="this.form.submit()">
+    <option value="">全部状态</option>
+    <option value="pending" >未还</option>
+    <option value="partial" >部分还款</option>
+    <option value="paid" >已还清</option>
+  </select>
+  <a href="/receivables" class="btn btn-sm btn-outline">重置</a>
+</form>
+
+<!-- Receivables Table -->
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>客户</th><th class="text-right">总额</th><th class="text-right">已还</th>
+          <th class="text-right">未还</th><th>状态</th><th>挂账日期</th><th>备注</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr><td colspan="8" class="text-center text-muted" style="padding:30px;">暂无挂账记录</td></tr>
+        
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Receivable Modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>新增挂账</h3>
+      <button class="modal-close" onclick="closeModal('addModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="/receivables/new">
+        <div class="form-group">
+          <label>客户姓名</label>
+          <input type="text" name="customer_name" class="form-control" required placeholder="例: 张总">
+        </div>
+        <div class="form-group">
+          <label>挂账金额 (¥)</label>
+          <input type="number" name="amount" class="form-control" step="0.01" min="0.01" required placeholder="0.00">
+        </div>
+        <div class="form-group">
+          <label>约定还款日</label>
+          <input type="date" name="due_date" class="form-control">
+        </div>
+        <div class="form-group">
+          <label>备注</label>
+          <textarea name="notes" class="form-control" placeholder="记一下是哪个客户、哪次消费"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">添加</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('addModal')">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Repay Modal -->
+<div class="modal-overlay" id="repayModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>登记还款</h3>
+      <button class="modal-close" onclick="closeModal('repayModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="" id="repayForm">
+        <p style="margin-bottom:14px;color:var(--gray-600);">
+          客户: <strong id="repayCustomer"></strong><br>
+          剩余未还: <strong id="repayRemaining" style="color:var(--danger);"></strong>
+        </p>
+        <div class="form-group">
+          <label>还款金额 (¥)</label>
+          <input type="number" name="amount" class="form-control" step="0.01" min="0.01" required placeholder="0.00" id="repayAmount">
+        </div>
+        <div class="form-group">
+          <label>到账账户</label>
+          <select name="bank_account_id" class="form-control">
+            <option value="">选择账户</option>
+            
+            <option value="1">
+              💵
+              备用金现金 (余额: ¥0.00)
+            </option>
+            
+            <option value="2">
+              📱
+              微信零钱 (余额: ¥0.00)
+            </option>
+            
+            <option value="3">
+              🏦
+              建设银行 (余额: ¥0.00)
+            </option>
+            
+          </select>
+        </div>
+        <div class="form-group">
+          <label>还款日期</label>
+          <input type="date" name="date" class="form-control" value="2026-06-19">
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-success">确认还款</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('repayModal')">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+
+  </div>
+</div>
+
+<script src="/static/js/main.js"></script>
+<script>
+  // Initialize lucide icons
+  lucide.createIcons();
+
+  // Show today's date in Chinese format
+  const now = new Date();
+  const days = ['日', '一', '二', '三', '四', '五', '六'];
+  document.getElementById('todayDisplay').textContent =
+    now.getFullYear() + '年' + (now.getMonth()+1) + '月' + now.getDate() + '日 星期' + days[now.getDay()];
+</script>
+
+<script>
+function openRepayModal(id, customer, remaining) {
+  document.getElementById('repayForm').action = '/receivables/' + id + '/repay';
+  document.getElementById('repayCustomer').textContent = customer;
+  document.getElementById('repayRemaining').textContent = '¥' + remaining.toFixed(2);
+  document.getElementById('repayAmount').max = remaining;
+  openModal('repayModal');
+}
+</script>
+
+</body>
+</html>

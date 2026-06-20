@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>供应商 - 酒吧记账</title>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/css/style.css">
+  
+</head>
+<body>
+
+<!-- ─── Sidebar ──────────────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <h1>🍸 酒吧记账</h1>
+    <div class="subtitle">每日收支 &amp; 资金管理</div>
+  </div>
+  <nav class="sidebar-nav">
+    <a href="/" class="nav-item ">
+      <span class="nav-icon" data-lucide="layout-dashboard"></span>
+      <span>首页概览</span>
+    </a>
+    <a href="/transactions" class="nav-item ">
+      <span class="nav-icon" data-lucide="receipt"></span>
+      <span>收支流水</span>
+    </a>
+    <a href="/accounts" class="nav-item ">
+      <span class="nav-icon" data-lucide="landmark"></span>
+      <span>银行账户</span>
+    </a>
+    <a href="/categories" class="nav-item ">
+      <span class="nav-icon" data-lucide="tags"></span>
+      <span>收支分类</span>
+    </a>
+    <a href="/suppliers" class="nav-item active">
+      <span class="nav-icon" data-lucide="truck"></span>
+      <span>供应商</span>
+    </a>
+    <a href="/receivables" class="nav-item ">
+      <span class="nav-icon" data-lucide="handshake"></span>
+      <span>客户挂账</span>
+    </a>
+    <a href="/reports" class="nav-item ">
+      <span class="nav-icon" data-lucide="bar-chart-3"></span>
+      <span>月度报表</span>
+    </a>
+  </nav>
+</aside>
+
+<!-- ─── Main Content ─────────────────────────────────────────── -->
+<div class="main">
+  <header class="topbar">
+    <h2>供应商管理</h2>
+    <div class="topbar-right">
+      <span class="today-date" id="todayDisplay"></span>
+    </div>
+  </header>
+
+  <div class="content">
+    
+      
+    
+
+    
+
+<div class="flex items-center justify-between mb-12">
+  <div class="text-muted text-sm">管理你的供应商信息，记账时可直接关联</div>
+  <button class="btn btn-primary" onclick="openModal('addModal')">
+    <span data-lucide="plus" style="width:16px;height:16px"></span>
+    添加供应商
+  </button>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>名称</th><th>供应类别</th><th>联系人</th><th>电话</th><th>备注</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        
+        <tr><td colspan="6" class="text-center text-muted" style="padding:30px;">还没有供应商，添加一个吧</td></tr>
+        
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>添加供应商</h3>
+      <button class="modal-close" onclick="closeModal('addModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="/suppliers/new">
+        <div class="form-group">
+          <label>名称 *</label>
+          <input type="text" name="name" class="form-control" required placeholder="供应商名称">
+        </div>
+        <div class="form-group">
+          <label>供应类别</label>
+          <input type="text" name="category" class="form-control" placeholder="例: 酒水、小吃、其他">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>联系人</label>
+            <input type="text" name="contact_person" class="form-control" placeholder="联系人姓名">
+          </div>
+          <div class="form-group">
+            <label>电话</label>
+            <input type="text" name="phone" class="form-control" placeholder="手机号">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>备注</label>
+          <textarea name="notes" class="form-control" placeholder="备注信息"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">添加</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('addModal')">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>编辑供应商</h3>
+      <button class="modal-close" onclick="closeModal('editModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="" id="editSuppForm">
+        <div class="form-group">
+          <label>名称 *</label>
+          <input type="text" name="name" id="editName" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label>供应类别</label>
+          <input type="text" name="category" id="editCategory" class="form-control">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>联系人</label>
+            <input type="text" name="contact_person" id="editContact" class="form-control">
+          </div>
+          <div class="form-group">
+            <label>电话</label>
+            <input type="text" name="phone" id="editPhone" class="form-control">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>备注</label>
+          <textarea name="notes" id="editNotes" class="form-control"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">保存</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('editModal')">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+
+  </div>
+</div>
+
+<script src="/static/js/main.js"></script>
+<script>
+  // Initialize lucide icons
+  lucide.createIcons();
+
+  // Show today's date in Chinese format
+  const now = new Date();
+  const days = ['日', '一', '二', '三', '四', '五', '六'];
+  document.getElementById('todayDisplay').textContent =
+    now.getFullYear() + '年' + (now.getMonth()+1) + '月' + now.getDate() + '日 星期' + days[now.getDay()];
+</script>
+
+<script>
+function openEditSupp(id, name, category, contact, phone, notes) {
+  document.getElementById('editSuppForm').action = '/suppliers/' + id + '/edit';
+  document.getElementById('editName').value = name;
+  document.getElementById('editCategory').value = category;
+  document.getElementById('editContact').value = contact;
+  document.getElementById('editPhone').value = phone;
+  document.getElementById('editNotes').value = notes;
+  openModal('editModal');
+}
+</script>
+
+</body>
+</html>

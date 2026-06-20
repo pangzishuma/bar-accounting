@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>银行账户 - 酒吧记账</title>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/css/style.css">
+  
+</head>
+<body>
+
+<!-- ─── Sidebar ──────────────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <h1>🍸 酒吧记账</h1>
+    <div class="subtitle">每日收支 &amp; 资金管理</div>
+  </div>
+  <nav class="sidebar-nav">
+    <a href="/" class="nav-item ">
+      <span class="nav-icon" data-lucide="layout-dashboard"></span>
+      <span>首页概览</span>
+    </a>
+    <a href="/transactions" class="nav-item ">
+      <span class="nav-icon" data-lucide="receipt"></span>
+      <span>收支流水</span>
+    </a>
+    <a href="/accounts" class="nav-item active">
+      <span class="nav-icon" data-lucide="landmark"></span>
+      <span>银行账户</span>
+    </a>
+    <a href="/categories" class="nav-item ">
+      <span class="nav-icon" data-lucide="tags"></span>
+      <span>收支分类</span>
+    </a>
+    <a href="/suppliers" class="nav-item ">
+      <span class="nav-icon" data-lucide="truck"></span>
+      <span>供应商</span>
+    </a>
+    <a href="/receivables" class="nav-item ">
+      <span class="nav-icon" data-lucide="handshake"></span>
+      <span>客户挂账</span>
+    </a>
+    <a href="/reports" class="nav-item ">
+      <span class="nav-icon" data-lucide="bar-chart-3"></span>
+      <span>月度报表</span>
+    </a>
+  </nav>
+</aside>
+
+<!-- ─── Main Content ─────────────────────────────────────────── -->
+<div class="main">
+  <header class="topbar">
+    <h2>银行账户管理</h2>
+    <div class="topbar-right">
+      <span class="today-date" id="todayDisplay"></span>
+    </div>
+  </header>
+
+  <div class="content">
+    
+      
+    
+
+    
+
+<div class="flex items-center justify-between mb-12">
+  <div></div>
+  <button class="btn btn-primary" onclick="openModal('addModal')">
+    <span data-lucide="plus" style="width:16px;height:16px"></span>
+    添加账户
+  </button>
+</div>
+
+<div class="summary-grid">
+  
+  <div class="summary-card bank">
+    <div class="label">
+      🏦
+      建设银行
+      <span class="text-muted text-sm" style="font-weight:400;margin-left:6px;">
+        银行卡
+      </span>
+    </div>
+    <div class="value">¥0.00</div>
+    <div class="sub">
+      建设银行 · 8888
+      <span style="margin-left:8px;">
+        创建: 06/19
+      </span>
+    </div>
+  </div>
+  
+  <div class="summary-card bank">
+    <div class="label">
+      💵
+      备用金现金
+      <span class="text-muted text-sm" style="font-weight:400;margin-left:6px;">
+        现金
+      </span>
+    </div>
+    <div class="value">¥0.00</div>
+    <div class="sub">
+      
+      <span style="margin-left:8px;">
+        创建: 06/19
+      </span>
+    </div>
+  </div>
+  
+  <div class="summary-card bank">
+    <div class="label">
+      📱
+      微信零钱
+      <span class="text-muted text-sm" style="font-weight:400;margin-left:6px;">
+        手机钱包
+      </span>
+    </div>
+    <div class="value">¥0.00</div>
+    <div class="sub">
+      
+      <span style="margin-left:8px;">
+        创建: 06/19
+      </span>
+    </div>
+  </div>
+  
+</div>
+
+<div class="card">
+  <div class="card-header"><h3>全部账户</h3></div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>名称</th><th>类型</th><th>开户行</th><th>卡号</th><th class="text-right">余额</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        
+        <tr>
+          <td>建设银行</td>
+          <td><span class="tag tag-bank">银行卡</span></td>
+          <td>建设银行</td>
+          <td class="font-mono">8888</td>
+          <td class="text-right">¥0.00</td>
+          <td>
+            <div class="flex gap-8">
+              <button class="btn btn-sm btn-outline" onclick="openEditModal(3, '建设银行', '建设银行', '8888', 'bank')">编辑</button>
+              <form id="del-3" action="/accounts/3/delete" method="POST" style="display:inline">
+                <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除这个账户？', 'del-3')">删除</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>备用金现金</td>
+          <td><span class="tag tag-cash">现金</span></td>
+          <td>-</td>
+          <td class="font-mono">-</td>
+          <td class="text-right">¥0.00</td>
+          <td>
+            <div class="flex gap-8">
+              <button class="btn btn-sm btn-outline" onclick="openEditModal(1, '备用金现金', '', '', 'cash')">编辑</button>
+              <form id="del-1" action="/accounts/1/delete" method="POST" style="display:inline">
+                <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除这个账户？', 'del-1')">删除</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>微信零钱</td>
+          <td><span class="tag tag-mobile">手机钱包</span></td>
+          <td>-</td>
+          <td class="font-mono">-</td>
+          <td class="text-right">¥0.00</td>
+          <td>
+            <div class="flex gap-8">
+              <button class="btn btn-sm btn-outline" onclick="openEditModal(2, '微信零钱', '', '', 'mobile')">编辑</button>
+              <form id="del-2" action="/accounts/2/delete" method="POST" style="display:inline">
+                <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除这个账户？', 'del-2')">删除</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>添加账户</h3>
+      <button class="modal-close" onclick="closeModal('addModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="/accounts/new">
+        <div class="form-group">
+          <label>账户名称</label>
+          <input type="text" name="name" class="form-control" required placeholder="例: 工商银行、备用金、微信零钱">
+        </div>
+        <div class="form-group">
+          <label>账户类型</label>
+          <select name="account_type" class="form-control">
+            <option value="bank">银行卡</option>
+            <option value="cash">现金</option>
+            <option value="mobile">手机钱包</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>开户行</label>
+            <input type="text" name="bank_name" class="form-control" placeholder="如: 建设银行">
+          </div>
+          <div class="form-group">
+            <label>卡号后四位</label>
+            <input type="text" name="card_no" class="form-control" placeholder="8888">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>初始余额 (¥)</label>
+          <input type="number" name="balance" class="form-control" step="0.01" value="0">
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">添加</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('addModal')">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>编辑账户</h3>
+      <button class="modal-close" onclick="closeModal('editModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="" id="editForm">
+        <div class="form-group">
+          <label>账户名称</label>
+          <input type="text" name="name" id="editName" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label>账户类型</label>
+          <select name="account_type" id="editType" class="form-control">
+            <option value="bank">银行卡</option>
+            <option value="cash">现金</option>
+            <option value="mobile">手机钱包</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>开户行</label>
+            <input type="text" name="bank_name" id="editBank" class="form-control">
+          </div>
+          <div class="form-group">
+            <label>卡号后四位</label>
+            <input type="text" name="card_no" id="editCard" class="form-control">
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">保存</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('editModal')">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+
+  </div>
+</div>
+
+<script src="/static/js/main.js"></script>
+<script>
+  // Initialize lucide icons
+  lucide.createIcons();
+
+  // Show today's date in Chinese format
+  const now = new Date();
+  const days = ['日', '一', '二', '三', '四', '五', '六'];
+  document.getElementById('todayDisplay').textContent =
+    now.getFullYear() + '年' + (now.getMonth()+1) + '月' + now.getDate() + '日 星期' + days[now.getDay()];
+</script>
+
+<script>
+function openEditModal(id, name, bank, card, type) {
+  document.getElementById('editForm').action = '/accounts/' + id + '/edit';
+  document.getElementById('editName').value = name;
+  document.getElementById('editBank').value = bank;
+  document.getElementById('editCard').value = card;
+  document.getElementById('editType').value = type;
+  openModal('editModal');
+}
+</script>
+
+</body>
+</html>

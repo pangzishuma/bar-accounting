@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% set active_nav = 'accounts' %}
+{% block title %}银行账户 - 酒吧记账{% endblock %}
+{% block page_title %}银行账户管理{% endblock %}
+
+{% block content %}
+
+<div class="flex items-center justify-between mb-12">
+  <div></div>
+    <a href="/transfer" class="btn btn-outline" style="margin-right:8px;">
+      <span data-lucide="arrow-left-right" style="width:16px;height:16px"></span>
+      账户转账
+    </a>
+    <button class="btn btn-primary" onclick="openModal('addModal')">
+    <span data-lucide="plus" style="width:16px;height:16px"></span>
+    添加账户
+  </button>
+</div>
+
+<div class="summary-grid">
+  {% for a in accounts %}
+  <div class="summary-card bank">
+    <div class="label">
+      {% if a.account_type == 'bank' %}🏦{% elif a.account_type == 'cash' %}💵{% else %}📱{% endif %}
+      {{ a.name }}
+      <span class="text-muted text-sm" style="font-weight:400;margin-left:6px;">
+        {{ {'bank': '银行卡', 'cash': '现金', 'mobile': '手机钱包'}[a.account_type] }}
+      </span>
+    </div>
+    <div class="value">¥{{ "%.2f"|format(a.balance) }}</div>
+    <div class="sub">
+      {% if a.bank_name %}{{ a.bank_name }} · {{ a.card_no }}{% endif %}
+      <span style="margin-left:8px;">
+        创建: {{ a.created_at.strftime('%m/%d') if a.created_at else '-' }}
+      </span>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card-header"><h3>全部账户</h3></div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>名称</th><th>类型</th><th>开户行</th><th>卡号</th><th class="text-right">余额</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        {% for a in accounts %}
+        <tr>
+          <td>{{ a.name }}</td>
+          <td><span class="tag tag-{{ a.account_type }}">{{ {'bank': '银行卡', 'cash': '现金', 'mobile': '手机钱包'}[a.account_type] }}</span></td>
+          <td>{{ a.bank_name or '-' }}</td>
+          <td class="font-mono">{{ a.card_no or '-' }}</td>
+          <td class="text-right">¥{{ "%.2f"|format(a.balance) }}</td>
+          <td>
+            <div class="flex gap-8">
+              <button class="btn btn-sm btn-outline" onclick="openEditModal({{ a.id }}, '{{ a.name }}', '{{ a.bank_name or '' }}', '{{ a.card_no or '' }}', '{{ a.account_type }}')">编辑</button>
+              <form id="del-{{ a.id }}" action="/accounts/{{ a.id }}/delete" method="POST" style="display:inline">
+                <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除这个账户？', 'del-{{ a.id }}')">删除</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>添加账户</h3>
+      <button class="modal-close" onclick="closeModal('addModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="/accounts/new">
+        <div class="form-group">
+          <label>账户名称</label>
+          <input type="text" name="name" class="form-control" required placeholder="例: 工商银行、备用金、微信零钱">
+        </div>
+        <div class="form-group">
+          <label>账户类型</label>
+          <select name="account_type" class="form-control">
+            <option value="bank">银行卡</option>
+            <option value="cash">现金</option>
+            <option value="mobile">手机钱包</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>开户行</label>
+            <input type="text" name="bank_name" class="form-control" placeholder="如: 建设银行">
+          </div>
+          <div class="form-group">
+            <label>卡号后四位</label>
+            <input type="text" name="card_no" class="form-control" placeholder="8888">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>初始余额 (¥)</label>
+          <input type="number" name="balance" class="form-control" step="0.01" value="0">
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">添加</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('addModal')">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>编辑账户</h3>
+      <button class="modal-close" onclick="closeModal('editModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="" id="editForm">
+        <div class="form-group">
+          <label>账户名称</label>
+          <input type="text" name="name" id="editName" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label>账户类型</label>
+          <select name="account_type" id="editType" class="form-control">
+            <option value="bank">银行卡</option>
+            <option value="cash">现金</option>
+            <option value="mobile">手机钱包</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>开户行</label>
+            <input type="text" name="bank_name" id="editBank" class="form-control">
+          </div>
+          <div class="form-group">
+            <label>卡号后四位</label>
+            <input type="text" name="card_no" id="editCard" class="form-control">
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">保存</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('editModal')">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openEditModal(id, name, bank, card, type) {
+  document.getElementById('editForm').action = '/accounts/' + id + '/edit';
+  document.getElementById('editName').value = name;
+  document.getElementById('editBank').value = bank;
+  document.getElementById('editCard').value = card;
+  document.getElementById('editType').value = type;
+  openModal('editModal');
+}
+</script>
+{% endblock %}

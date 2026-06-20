@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>收支流水 - 酒吧记账</title>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/css/style.css">
+  
+</head>
+<body>
+
+<!-- ─── Sidebar ──────────────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <h1>🍸 酒吧记账</h1>
+    <div class="subtitle">每日收支 &amp; 资金管理</div>
+  </div>
+  <nav class="sidebar-nav">
+    <a href="/" class="nav-item ">
+      <span class="nav-icon" data-lucide="layout-dashboard"></span>
+      <span>首页概览</span>
+    </a>
+    <a href="/transactions" class="nav-item active">
+      <span class="nav-icon" data-lucide="receipt"></span>
+      <span>收支流水</span>
+    </a>
+    <a href="/accounts" class="nav-item ">
+      <span class="nav-icon" data-lucide="landmark"></span>
+      <span>银行账户</span>
+    </a>
+    <a href="/categories" class="nav-item ">
+      <span class="nav-icon" data-lucide="tags"></span>
+      <span>收支分类</span>
+    </a>
+    <a href="/suppliers" class="nav-item ">
+      <span class="nav-icon" data-lucide="truck"></span>
+      <span>供应商</span>
+    </a>
+    <a href="/receivables" class="nav-item ">
+      <span class="nav-icon" data-lucide="handshake"></span>
+      <span>客户挂账</span>
+    </a>
+    <a href="/reports" class="nav-item ">
+      <span class="nav-icon" data-lucide="bar-chart-3"></span>
+      <span>月度报表</span>
+    </a>
+  </nav>
+</aside>
+
+<!-- ─── Main Content ─────────────────────────────────────────── -->
+<div class="main">
+  <header class="topbar">
+    <h2>收支流水</h2>
+    <div class="topbar-right">
+      <span class="today-date" id="todayDisplay"></span>
+    </div>
+  </header>
+
+  <div class="content">
+    
+      
+    
+
+    
+
+<div class="flex items-center justify-between mb-12">
+  <a href="/transactions/new" class="btn btn-primary">
+    <span data-lucide="plus" style="width:16px;height:16px"></span>
+    记一笔
+  </a>
+</div>
+
+<!-- Filter Bar -->
+<form class="filter-bar" method="GET">
+  <select name="type" class="form-control">
+    <option value="">全部类型</option>
+    <option value="income" >收入</option>
+    <option value="expense" >支出</option>
+  </select>
+  <select name="category" class="form-control">
+    <option value="0">全部分类</option>
+    
+    <option value="5" >小吃/食材</option>
+    
+    <option value="6" >酒水进货</option>
+    
+    <option value="7" >水电燃气</option>
+    
+    <option value="8" >房租</option>
+    
+    <option value="9" >人工</option>
+    
+    <option value="10" >营销推广</option>
+    
+    <option value="11" >杂项</option>
+    
+    <option value="1" >美团到账</option>
+    
+    <option value="2" >大众点评</option>
+    
+    <option value="3" >微信转账</option>
+    
+    <option value="4" >现金收款</option>
+    
+  </select>
+  <input type="date" name="date_from" class="form-control" value="" placeholder="开始日期">
+  <input type="date" name="date_to" class="form-control" value="" placeholder="结束日期">
+  <button type="submit" class="btn btn-outline">筛选</button>
+  <a href="/transactions" class="btn btn-sm btn-outline">重置</a>
+</form>
+
+<!-- Transactions Table -->
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>日期</th><th>类型</th><th>分类</th><th class="text-right">金额</th>
+          <th>账户</th><th>供应商/客户</th><th>说明</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr><td colspan="8" class="text-center text-muted" style="padding:30px;">暂无记录，<a href="/transactions/new">去记一笔</a></td></tr>
+        
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Pagination -->
+
+
+
+  </div>
+</div>
+
+<script src="/static/js/main.js"></script>
+<script>
+  // Initialize lucide icons
+  lucide.createIcons();
+
+  // Show today's date in Chinese format
+  const now = new Date();
+  const days = ['日', '一', '二', '三', '四', '五', '六'];
+  document.getElementById('todayDisplay').textContent =
+    now.getFullYear() + '年' + (now.getMonth()+1) + '月' + now.getDate() + '日 星期' + days[now.getDay()];
+</script>
+
+</body>
+</html>

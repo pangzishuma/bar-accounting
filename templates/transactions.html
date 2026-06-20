@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% set active_nav = 'transactions' %}
+{% block title %}收支流水 - 酒吧记账{% endblock %}
+{% block page_title %}收支流水{% endblock %}
+
+{% block content %}
+
+<div class="flex items-center justify-between mb-12">
+  <a href="/transactions/new" class="btn btn-primary">
+    <span data-lucide="plus" style="width:16px;height:16px"></span>
+    记一笔
+  </a>
+</div>
+
+<!-- Filter Bar -->
+<form class="filter-bar" method="GET">
+  <select name="type" class="form-control">
+    <option value="">全部类型</option>
+    <option value="income" {% if ttype == 'income' %}selected{% endif %}>收入</option>
+    <option value="expense" {% if ttype == 'expense' %}selected{% endif %}>支出</option>
+    <option value="transfer" {% if ttype == 'transfer' %}selected{% endif %}>转账</option>
+  </select>
+  <select name="category" class="form-control">
+    <option value="0">全部分类</option>
+    {% for c in categories %}
+    <option value="{{ c.id }}" {% if cat_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+    {% endfor %}
+  </select>
+  <input type="date" name="date_from" class="form-control" value="{{ date_from }}" placeholder="开始日期">
+  <input type="date" name="date_to" class="form-control" value="{{ date_to }}" placeholder="结束日期">
+  <button type="submit" class="btn btn-outline">筛选</button>
+  <a href="/transactions" class="btn btn-sm btn-outline">重置</a>
+</form>
+
+<!-- Transactions Table -->
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>日期</th><th>类型</th><th>分类</th><th class="text-right">金额</th>
+          <th>账户</th><th>供应商/客户</th><th>说明</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if transactions %}
+        {% for t in transactions %}
+        <tr>
+          <td>{{ t.date.strftime('%m/%d') }}</td>
+          <td>
+            {% if t.trans_type == 'income' %}
+            <span class="tag tag-income">收入</span>
+            {% elif t.trans_type == 'transfer' %}
+            <span class="tag" style="background:#ede9fe;color:#5b21b6;">转账</span>
+            {% else %}
+            <span class="tag tag-expense">支出</span>
+            {% endif %}
+          </td>
+          <td>{{ t.category.name if t.category else '-' }}</td>
+          <td class="text-right
+              {% if t.trans_type == 'income' %}amount-income
+              {% elif t.trans_type == 'transfer' %}font-mono" style="color:#5b21b6;font-weight:600;
+              {% else %}amount-expense
+              {% endif %}">
+              {% if t.trans_type == 'income' %}+
+              {% elif t.trans_type == 'transfer' %}↔
+              {% else %}-{% endif %}¥{{ "%.2f"|format(t.amount) }}
+          </td>
+          <td>
+            {% if t.trans_type == 'transfer' %}
+              {{ t.bank_account.name if t.bank_account else '-' }} <span style="color:#a78bfa;">→</span> {{ t.to_account.name if t.to_account else '-' }}
+            {% else %}
+              {{ t.bank_account.name if t.bank_account else '-' }}
+            {% endif %}
+          </td>
+          <td>{{ t.supplier.name if t.supplier else (t.customer_name if t.customer_name else '-') }}</td>
+          <td class="text-muted text-sm">{{ t.description[:30] if t.description else '' }}</td>
+          <td>
+            <div class="flex gap-8">
+              <a href="/transactions/{{ t.id }}/edit" class="btn btn-sm btn-outline">编辑</a>
+              <form id="del-{{ t.id }}" action="/transactions/{{ t.id }}/delete" method="POST" style="display:inline">
+                <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除这笔记录？', 'del-{{ t.id }}')">删除</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted" style="padding:30px;">暂无记录，<a href="/transactions/new">去记一笔</a></td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Pagination -->
+{% if pagination.pages > 1 %}
+<div class="pagination">
+  {% if pagination.has_prev %}
+  <a href="?page={{ pagination.prev_num }}{% if ttype %}&type={{ ttype }}{% endif %}{% if cat_id %}&category={{ cat_id }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}">←</a>
+  {% endif %}
+  {% for p in pagination.iter_pages() %}
+    {% if p %}
+    <a href="?page={{ p }}{% if ttype %}&type={{ ttype }}{% endif %}{% if cat_id %}&category={{ cat_id }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}"
+       class="{% if p == pagination.page %}current{% endif %}">{{ p }}</a>
+    {% endif %}
+  {% endfor %}
+  {% if pagination.has_next %}
+  <a href="?page={{ pagination.next_num }}{% if ttype %}&type={{ ttype }}{% endif %}{% if cat_id %}&category={{ cat_id }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}">→</a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% set active_nav = 'reports' %}
+{% block title %}月度报表 - 酒吧记账{% endblock %}
+{% block page_title %}月度报表{% endblock %}
+
+{% block content %}
+
+<!-- Month Selector -->
+<form class="filter-bar" method="GET">
+  <select name="year" class="form-control" onchange="this.form.submit()">
+    {% for y in range(2024, 2028) %}
+    <option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}年</option>
+    {% endfor %}
+  </select>
+  <select name="month" class="form-control" onchange="this.form.submit()">
+    {% for m in range(1, 13) %}
+    <option value="{{ m }}" {% if m == month %}selected{% endif %}>{{ m }}月</option>
+    {% endfor %}
+  </select>
+</form>
+
+<!-- Summary Cards -->
+<div class="summary-grid">
+  <div class="summary-card income">
+    <div class="label">月总收入</div>
+    <div class="value">¥{{ "%.2f"|format(total_income) }}</div>
+  </div>
+  <div class="summary-card expense">
+    <div class="label">月总支出</div>
+    <div class="value">¥{{ "%.2f"|format(total_expense) }}</div>
+  </div>
+  <div class="summary-card net">
+    <div class="label">月净利</div>
+    <div class="value">¥{{ "%.2f"|format(net) }}</div>
+  </div>
+</div>
+
+<div class="dash-grid">
+  <!-- Income by Category -->
+  <div class="card">
+    <div class="card-header"><h3>{{ year }}年{{ month }}月 收入构成</h3></div>
+    <div class="card-body">
+      {% if income_by_cat %}
+      <table>
+        <thead><tr><th>来源</th><th class="text-right">金额</th><th class="text-right">占比</th></tr></thead>
+        <tbody>
+          {% for name, amt in income_by_cat %}
+          <tr>
+            <td>{{ name }}</td>
+            <td class="text-right amount-income">¥{{ "%.2f"|format(amt) }}</td>
+            <td class="text-right text-muted text-sm">{{ "%.1f"|format(amt/total_income*100) if total_income > 0 else 0 }}%</td>
+          </tr>
+          {% endfor %}
+          <tr style="font-weight:600;border-top:2px solid var(--gray-300);">
+            <td>合计</td>
+            <td class="text-right amount-income">¥{{ "%.2f"|format(total_income) }}</td>
+            <td class="text-right text-sm">100%</td>
+          </tr>
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state"><p>本月暂无收入</p></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Expense by Category -->
+  <div class="card">
+    <div class="card-header"><h3>{{ year }}年{{ month }}月 支出构成</h3></div>
+    <div class="card-body">
+      {% if expense_by_cat %}
+      <table>
+        <thead><tr><th>类别</th><th class="text-right">金额</th><th class="text-right">占比</th></tr></thead>
+        <tbody>
+          {% for name, amt in expense_by_cat %}
+          <tr>
+            <td>{{ name }}</td>
+            <td class="text-right amount-expense">¥{{ "%.2f"|format(amt) }}</td>
+            <td class="text-right text-muted text-sm">{{ "%.1f"|format(amt/total_expense*100) if total_expense > 0 else 0 }}%</td>
+          </tr>
+          {% endfor %}
+          <tr style="font-weight:600;border-top:2px solid var(--gray-300);">
+            <td>合计</td>
+            <td class="text-right amount-expense">¥{{ "%.2f"|format(total_expense) }}</td>
+            <td class="text-right text-sm">100%</td>
+          </tr>
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state"><p>本月暂无支出</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Daily Trend Chart -->
+<div class="card">
+  <div class="card-header"><h3>每日收支趋势</h3></div>
+  <div class="card-body">
+    <div class="chart-container" style="height:220px;">
+      <canvas id="dailyChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Account Balances -->
+<div class="card mt-12">
+  <div class="card-header"><h3>账户余额一览</h3></div>
+  <div class="card-body">
+    <div class="summary-grid">
+      {% for a in accounts %}
+      <div class="summary-card bank" style="margin-bottom:0;">
+        <div class="label">
+          {% if a.account_type == 'bank' %}🏦{% elif a.account_type == 'cash' %}💵{% else %}📱{% endif %}
+          {{ a.name }}
+        </div>
+        <div class="value">¥{{ "%.2f"|format(a.balance) }}</div>
+        <div class="sub">{{ a.bank_name or '' }} {{ a.card_no or '' }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ctx = document.getElementById('dailyChart').getContext('2d');
+const dailyData = {{ daily_data|tojson }};
+new Chart(ctx, {
+  type: 'bar',
+  data: {
+    labels: dailyData.map(function(d) { return d.date; }),
+    datasets: [{
+      label: '收入',
+      data: dailyData.map(function(d) { return d.income; }),
+      backgroundColor: 'rgba(22,163,74,0.5)',
+      borderColor: '#16a34a',
+      borderWidth: 1,
+      borderRadius: 3
+    }, {
+      label: '支出',
+      data: dailyData.map(function(d) { return d.expense; }),
+      backgroundColor: 'rgba(220,38,38,0.5)',
+      borderColor: '#dc2626',
+      borderWidth: 1,
+      borderRadius: 3
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'top', labels: { boxWidth: 12, padding: 12, font: { size: 11 } } }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: { font: { size: 10 }, callback: function(v) { return '¥' + v.toFixed(0); } }
+      },
+      x: {
+        ticks: { font: { size: 9 }, maxTicksLimit: 31 },
+        grid: { display: false }
+      }
+    }
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>首页概览 - 酒吧记账</title>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/css/style.css">
+  
+</head>
+<body>
+
+<!-- ─── Sidebar ──────────────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <h1>🍸 酒吧记账</h1>
+    <div class="subtitle">每日收支 &amp; 资金管理</div>
+  </div>
+  <nav class="sidebar-nav">
+    <a href="/" class="nav-item active">
+      <span class="nav-icon" data-lucide="layout-dashboard"></span>
+      <span>首页概览</span>
+    </a>
+    <a href="/transactions" class="nav-item ">
+      <span class="nav-icon" data-lucide="receipt"></span>
+      <span>收支流水</span>
+    </a>
+    <a href="/accounts" class="nav-item ">
+      <span class="nav-icon" data-lucide="landmark"></span>
+      <span>银行账户</span>
+    </a>
+    <a href="/categories" class="nav-item ">
+      <span class="nav-icon" data-lucide="tags"></span>
+      <span>收支分类</span>
+    </a>
+    <a href="/suppliers" class="nav-item ">
+      <span class="nav-icon" data-lucide="truck"></span>
+      <span>供应商</span>
+    </a>
+    <a href="/receivables" class="nav-item ">
+      <span class="nav-icon" data-lucide="handshake"></span>
+      <span>客户挂账</span>
+    </a>
+    <a href="/reports" class="nav-item ">
+      <span class="nav-icon" data-lucide="bar-chart-3"></span>
+      <span>月度报表</span>
+    </a>
+  </nav>
+</aside>
+
+<!-- ─── Main Content ─────────────────────────────────────────── -->
+<div class="main">
+  <header class="topbar">
+    <h2>首页概览</h2>
+    <div class="topbar-right">
+      <span class="today-date" id="todayDisplay"></span>
+    </div>
+  </header>
+
+  <div class="content">
+    
+      
+    
+
+    
+
+<!-- ─── Summary Cards ────────────────────────────────────────── -->
+<div class="summary-grid">
+  <div class="summary-card income">
+    <div class="label">今日收入</div>
+    <div class="value">¥0.00</div>
+    <div class="sub">已到账总金额</div>
+  </div>
+  <div class="summary-card expense">
+    <div class="label">今日支出</div>
+    <div class="value">¥0.00</div>
+    <div class="sub">已支出总金额</div>
+  </div>
+  <div class="summary-card net">
+    <div class="label">今日净现金流</div>
+    <div class="value">¥0.00</div>
+    <div class="sub">收入 - 支出</div>
+  </div>
+  <div class="summary-card receivable">
+    <div class="label">待收挂账</div>
+    <div class="value">¥0.00</div>
+    <div class="sub">未还总额</div>
+  </div>
+</div>
+
+<!-- ─── Account Balances ─────────────────────────────────────── -->
+<div class="summary-grid">
+  
+  <div class="summary-card bank">
+    <div class="label">
+      💵
+      备用金现金
+    </div>
+    <div class="value">¥0.00</div>
+    <div class="sub">
+      
+    </div>
+  </div>
+  
+  <div class="summary-card bank">
+    <div class="label">
+      📱
+      微信零钱
+    </div>
+    <div class="value">¥0.00</div>
+    <div class="sub">
+      
+    </div>
+  </div>
+  
+  <div class="summary-card bank">
+    <div class="label">
+      🏦
+      建设银行
+    </div>
+    <div class="value">¥0.00</div>
+    <div class="sub">
+      建设银行 · 8888
+    </div>
+  </div>
+  
+</div>
+
+<!-- ─── Charts + Recent ──────────────────────────────────────── -->
+<div class="dash-grid">
+  <!-- Income/Expense by Category (Today) -->
+  <div class="card">
+    <div class="card-header"><h3>今日收入明细</h3></div>
+    <div class="card-body">
+      
+      <div class="empty-state"><p>今天还没有收入记录</p></div>
+      
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3>今日支出明细</h3></div>
+    <div class="card-body">
+      
+      <div class="empty-state"><p>今天还没有支出记录</p></div>
+      
+    </div>
+  </div>
+</div>
+
+<div class="dash-grid">
+  <!-- Last 7 Days Trend -->
+  <div class="card">
+    <div class="card-header"><h3>近7天趋势</h3></div>
+    <div class="card-body">
+      <div class="chart-container">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pending Receivables -->
+  <div class="card">
+    <div class="card-header"><h3>待收挂账</h3></div>
+    <div class="card-body">
+      
+      <div class="empty-state"><p>没有待收挂账</p></div>
+      
+      <div class="text-right mt-12">
+        <a href="/receivables" class="btn btn-sm btn-outline">查看全部 →</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Transactions -->
+<div class="card">
+  <div class="card-header">
+    <h3>最近收支记录</h3>
+    <a href="/transactions" class="btn btn-sm btn-outline">查看全部</a>
+  </div>
+  <div class="card-body">
+    
+    <div class="empty-state">
+      <div class="empty-icon">📋</div>
+      <p>还没有收支记录，<a href="/transactions/new">去记一笔</a></p>
+    </div>
+    
+  </div>
+</div>
+
+
+  </div>
+</div>
+
+<script src="/static/js/main.js"></script>
+<script>
+  // Initialize lucide icons
+  lucide.createIcons();
+
+  // Show today's date in Chinese format
+  const now = new Date();
+  const days = ['日', '一', '二', '三', '四', '五', '六'];
+  document.getElementById('todayDisplay').textContent =
+    now.getFullYear() + '年' + (now.getMonth()+1) + '月' + now.getDate() + '日 星期' + days[now.getDay()];
+</script>
+
+<script>
+// ─── Trend Chart ──────────────────────────────────────────────
+const ctx = document.getElementById('trendChart').getContext('2d');
+new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: ["06/13", "06/14", "06/15", "06/16", "06/17", "06/18", "06/19"],
+    datasets: [{
+      label: '收入',
+      data: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      borderColor: '#16a34a',
+      backgroundColor: 'rgba(22,163,74,0.08)',
+      fill: true,
+      tension: 0.3,
+      pointRadius: 3,
+      borderWidth: 2
+    }, {
+      label: '支出',
+      data: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      borderColor: '#dc2626',
+      backgroundColor: 'rgba(220,38,38,0.08)',
+      fill: true,
+      tension: 0.3,
+      pointRadius: 3,
+      borderWidth: 2
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'top', labels: { boxWidth: 12, padding: 12, font: { size: 11 } } }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: { font: { size: 10 }, callback: function(v) { return '¥' + v.toFixed(0); } },
+        grid: { color: 'rgba(0,0,0,0.04)' }
+      },
+      x: {
+        ticks: { font: { size: 10 } },
+        grid: { display: false }
+      }
+    }
+  }
+});
+</script>
+
+</body>
+</html>

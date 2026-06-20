@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% set active_nav = 'transactions' %}
+{% block title %}{{ '编辑' if transaction else '新增' }}收支 - 酒吧记账{% endblock %}
+{% block page_title %}{{ '编辑收支记录' if transaction else '记一笔' }}{% endblock %}
+
+{% block content %}
+
+<div class="card" style="max-width:600px;">
+  <div class="card-body">
+    <form method="POST">
+      {% if transaction %}
+      <input type="hidden" name="trans_type" value="{{ transaction.trans_type }}">
+      {% endif %}
+
+      <!-- Type selector (only for new transactions) -->
+      {% if not transaction %}
+      <div class="form-group">
+        <label>收支类型</label>
+        <div class="flex gap-8">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 16px;border:2px solid var(--border);border-radius:6px;" id="type-income-label">
+            <input type="radio" name="trans_type" value="income" checked onchange="toggleType('income')">
+            <span data-lucide="trending-up" style="width:16px;height:16px;color:var(--success)"></span>
+            <span style="color:var(--success);font-weight:500">收入</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 16px;border:2px solid var(--border);border-radius:6px;" id="type-expense-label">
+            <input type="radio" name="trans_type" value="expense" onchange="toggleType('expense')">
+            <span data-lucide="trending-down" style="width:16px;height:16px;color:var(--danger)"></span>
+            <span style="color:var(--danger);font-weight:500">支出</span>
+          </label>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>日期</label>
+          <input type="date" name="date" class="form-control" value="{{ transaction.date.isoformat() if transaction else today }}" required>
+        </div>
+        <div class="form-group">
+          <label>金额 (¥)</label>
+          <input type="number" name="amount" class="form-control" step="0.01" min="0.01" placeholder="0.00"
+                 value="{{ transaction.amount if transaction else '' }}" required>
+        </div>
+      </div>
+
+      <!-- Category dropdown - filtered by type -->
+      <div class="form-group" id="income-categories" style="display:block;">
+        <label>收入分类</label>
+        <select name="category_id" class="form-control" required>
+          <option value="">请选择</option>
+          {% set selected_cat = transaction.category_id if transaction else 0 %}
+          {% for c in categories if c.trans_type == 'income' %}
+          <option value="{{ c.id }}" {% if selected_cat == c.id %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group" id="expense-categories" style="display:none;">
+        <label>支出分类</label>
+        <select name="category_id" class="form-control" required>
+          <option value="">请选择</option>
+          {% for c in categories if c.trans_type == 'expense' %}
+          <option value="{{ c.id }}" {% if selected_cat == c.id %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>账户</label>
+        <select name="bank_account_id" class="form-control">
+          <option value="">选择账户（不涉及账户可不选）</option>
+          {% for a in accounts %}
+          <option value="{{ a.id }}" {% if transaction and transaction.bank_account_id == a.id %}selected{% endif %}>
+            {% if a.account_type == 'bank' %}🏦{% elif a.account_type == 'cash' %}💵{% else %}📱{% endif %}
+            {{ a.name }} (余额: ¥{{ "%.2f"|format(a.balance) }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>供应商</label>
+        <select name="supplier_id" class="form-control">
+          <option value="">无</option>
+          {% for s in suppliers %}
+          <option value="{{ s.id }}" {% if transaction and transaction.supplier_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>客户姓名 <span class="text-muted text-sm">（挂账收入时填写）</span></label>
+        <input type="text" name="customer_name" class="form-control" placeholder="客户姓名" value="{{ transaction.customer_name if transaction else '' }}">
+      </div>
+
+      <div class="form-group">
+        <label>备注</label>
+        <textarea name="description" class="form-control" placeholder="备注说明">{{ transaction.description if transaction else '' }}</textarea>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">
+          <span data-lucide="save" style="width:16px;height:16px"></span>
+          {{ '保存修改' if transaction else '确认记账' }}
+        </button>
+        <a href="/transactions" class="btn btn-outline">取消</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Toggle between income/expense categories
+function toggleType(type) {
+  document.getElementById('income-categories').style.display = type === 'income' ? 'block' : 'none';
+  document.getElementById('expense-categories').style.display = type === 'expense' ? 'block' : 'none';
+
+  // Highlight the selected type label
+  document.getElementById('type-income-label').style.borderColor = type === 'income' ? 'var(--success)' : 'var(--border)';
+  document.getElementById('type-expense-label').style.borderColor = type === 'expense' ? 'var(--danger)' : 'var(--border)';
+}
+
+// On page load, set the correct type if editing
+{% if transaction %}
+  toggleType('{{ transaction.trans_type }}');
+{% else %}
+  toggleType('income');
+{% endif %}
+
+// Re-init lucide after radio buttons update
+document.querySelectorAll('input[name="trans_type"]').forEach(function(r) {
+  r.addEventListener('change', function() { setTimeout(function() { lucide.createIcons(); }, 50); });
+});
+</script>
+{% endblock %}

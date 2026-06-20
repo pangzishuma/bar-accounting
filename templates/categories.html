@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% set active_nav = 'categories' %}
+{% block title %}收支分类 - 酒吧记账{% endblock %}
+{% block page_title %}收支分类管理{% endblock %}
+
+{% block content %}
+
+<div class="flex items-center justify-between mb-12">
+  <div class="text-muted text-sm">在这里管理收入和支出的分类，新增、编辑、删除均可</div>
+  <button class="btn btn-primary" onclick="openModal('addModal')">
+    <span data-lucide="plus" style="width:16px;height:16px"></span>
+    添加分类
+  </button>
+</div>
+
+<div class="dash-grid">
+  <!-- Income Categories -->
+  <div class="card">
+    <div class="card-header"><h3>收入分类</h3></div>
+    <div class="card-body">
+      {% if income_cats %}
+      <table>
+        <thead><tr><th>名称</th><th>排序</th><th>操作</th></tr></thead>
+        <tbody>
+          {% for c in income_cats %}
+          <tr>
+            <td>{{ c.name }}</td>
+            <td class="text-muted text-sm">{{ c.sort_order }}</td>
+            <td>
+              <div class="flex gap-8">
+                <button class="btn btn-sm btn-outline" onclick="openEditCat({{ c.id }}, '{{ c.name }}')">编辑</button>
+                <form id="del-{{ c.id }}" action="/categories/{{ c.id }}/delete" method="POST" style="display:inline">
+                  <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除？如果分类下有交易记录则无法删除。', 'del-{{ c.id }}')">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state"><p>暂无收入分类</p></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Expense Categories -->
+  <div class="card">
+    <div class="card-header"><h3>支出分类</h3></div>
+    <div class="card-body">
+      {% if expense_cats %}
+      <table>
+        <thead><tr><th>名称</th><th>排序</th><th>操作</th></tr></thead>
+        <tbody>
+          {% for c in expense_cats %}
+          <tr>
+            <td>{{ c.name }}</td>
+            <td class="text-muted text-sm">{{ c.sort_order }}</td>
+            <td>
+              <div class="flex gap-8">
+                <button class="btn btn-sm btn-outline" onclick="openEditCat({{ c.id }}, '{{ c.name }}')">编辑</button>
+                <form id="del-{{ c.id }}" action="/categories/{{ c.id }}/delete" method="POST" style="display:inline">
+                  <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除？', 'del-{{ c.id }}')">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state"><p>暂无支出分类</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Add Modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>添加分类</h3>
+      <button class="modal-close" onclick="closeModal('addModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="/categories/new">
+        <div class="form-group">
+          <label>分类名称</label>
+          <input type="text" name="name" class="form-control" required placeholder="例: 酒水进货">
+        </div>
+        <div class="form-group">
+          <label>类型</label>
+          <select name="trans_type" class="form-control">
+            <option value="income">收入</option>
+            <option value="expense">支出</option>
+          </select>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">添加</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('addModal')">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>编辑分类</h3>
+      <button class="modal-close" onclick="closeModal('editModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="" id="editCatForm">
+        <div class="form-group">
+          <label>分类名称</label>
+          <input type="text" name="name" id="editCatName" class="form-control" required>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">保存</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('editModal')">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openEditCat(id, name) {
+  document.getElementById('editCatForm').action = '/categories/' + id + '/edit';
+  document.getElementById('editCatName').value = name;
+  openModal('editModal');
+}
+</script>
+{% endblock %}

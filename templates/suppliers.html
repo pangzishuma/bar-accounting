@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% set active_nav = 'suppliers' %}
+{% block title %}供应商 - 酒吧记账{% endblock %}
+{% block page_title %}供应商管理{% endblock %}
+
+{% block content %}
+
+<div class="flex items-center justify-between mb-12">
+  <div class="text-muted text-sm">管理你的供应商信息，记账时可直接关联</div>
+  <button class="btn btn-primary" onclick="openModal('addModal')">
+    <span data-lucide="plus" style="width:16px;height:16px"></span>
+    添加供应商
+  </button>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>名称</th><th>供应类别</th><th>联系人</th><th>电话</th><th>备注</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        {% if suppliers %}
+        {% for s in suppliers %}
+        <tr>
+          <td><strong>{{ s.name }}</strong></td>
+          <td>{{ s.category or '-' }}</td>
+          <td>{{ s.contact_person or '-' }}</td>
+          <td>{{ s.phone or '-' }}</td>
+          <td class="text-muted text-sm">{{ s.notes[:30] if s.notes else '-' }}</td>
+          <td>
+            <div class="flex gap-8">
+              <button class="btn btn-sm btn-outline" onclick="openEditSupp({{ s.id }}, '{{ s.name }}', '{{ s.category or '' }}', '{{ s.contact_person or '' }}', '{{ s.phone or '' }}', '{{ s.notes or '' }}')">编辑</button>
+              <form id="del-{{ s.id }}" action="/suppliers/{{ s.id }}/delete" method="POST" style="display:inline">
+                <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除？', 'del-{{ s.id }}')">删除</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted" style="padding:30px;">还没有供应商，添加一个吧</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>添加供应商</h3>
+      <button class="modal-close" onclick="closeModal('addModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="/suppliers/new">
+        <div class="form-group">
+          <label>名称 *</label>
+          <input type="text" name="name" class="form-control" required placeholder="供应商名称">
+        </div>
+        <div class="form-group">
+          <label>供应类别</label>
+          <input type="text" name="category" class="form-control" placeholder="例: 酒水、小吃、其他">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>联系人</label>
+            <input type="text" name="contact_person" class="form-control" placeholder="联系人姓名">
+          </div>
+          <div class="form-group">
+            <label>电话</label>
+            <input type="text" name="phone" class="form-control" placeholder="手机号">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>备注</label>
+          <textarea name="notes" class="form-control" placeholder="备注信息"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">添加</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('addModal')">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>编辑供应商</h3>
+      <button class="modal-close" onclick="closeModal('editModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="" id="editSuppForm">
+        <div class="form-group">
+          <label>名称 *</label>
+          <input type="text" name="name" id="editName" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label>供应类别</label>
+          <input type="text" name="category" id="editCategory" class="form-control">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>联系人</label>
+            <input type="text" name="contact_person" id="editContact" class="form-control">
+          </div>
+          <div class="form-group">
+            <label>电话</label>
+            <input type="text" name="phone" id="editPhone" class="form-control">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>备注</label>
+          <textarea name="notes" id="editNotes" class="form-control"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">保存</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('editModal')">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openEditSupp(id, name, category, contact, phone, notes) {
+  document.getElementById('editSuppForm').action = '/suppliers/' + id + '/edit';
+  document.getElementById('editName').value = name;
+  document.getElementById('editCategory').value = category;
+  document.getElementById('editContact').value = contact;
+  document.getElementById('editPhone').value = phone;
+  document.getElementById('editNotes').value = notes;
+  openModal('editModal');
+}
+</script>
+{% endblock %}

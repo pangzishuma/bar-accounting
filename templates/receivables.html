@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% set active_nav = 'receivables' %}
+{% block title %}客户挂账 - 酒吧记账{% endblock %}
+{% block page_title %}客户挂账管理{% endblock %}
+
+{% block content %}
+
+<div class="summary-grid">
+  <div class="summary-card receivable">
+    <div class="label">待收总额</div>
+    <div class="value">¥{{ "%.2f"|format(total_pending) }}</div>
+    <div class="sub">所有未还清的挂账合计</div>
+  </div>
+  <div class="summary-card bank" style="grid-column:span 2;">
+    <div class="label">快速操作</div>
+    <div class="flex gap-8" style="margin-top:8px;">
+      <button class="btn btn-primary" onclick="openModal('addModal')">
+        <span data-lucide="plus" style="width:16px;height:16px"></span>
+        新增挂账
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Filter -->
+<form class="filter-bar" method="GET">
+  <select name="status" class="form-control" onchange="this.form.submit()">
+    <option value="">全部状态</option>
+    <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>未还</option>
+    <option value="partial" {% if status_filter == 'partial' %}selected{% endif %}>部分还款</option>
+    <option value="paid" {% if status_filter == 'paid' %}selected{% endif %}>已还清</option>
+  </select>
+  <a href="/receivables" class="btn btn-sm btn-outline">重置</a>
+</form>
+
+<!-- Receivables Table -->
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>客户</th><th class="text-right">总额</th><th class="text-right">已还</th>
+          <th class="text-right">未还</th><th>状态</th><th>挂账日期</th><th>备注</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if receivables %}
+        {% for r in receivables %}
+        <tr>
+          <td><strong>{{ r.customer_name }}</strong></td>
+          <td class="text-right">¥{{ "%.2f"|format(r.amount) }}</td>
+          <td class="text-right">¥{{ "%.2f"|format(r.repaid_amount) }}</td>
+          <td class="text-right amount-expense">¥{{ "%.2f"|format(r.remaining) }}</td>
+          <td><span class="tag tag-{{ r.status }}">{{ {'pending': '未还', 'partial': '部分还款', 'paid': '已还清'}[r.status] }}</span></td>
+          <td class="text-sm">{{ r.created_at.strftime('%m/%d') if r.created_at else '-' }}</td>
+          <td class="text-muted text-sm">{{ r.notes[:20] if r.notes else '-' }}</td>
+          <td>
+            <div class="flex gap-8">
+              {% if r.status != 'paid' %}
+              <button class="btn btn-sm btn-success" onclick="openRepayModal({{ r.id }}, '{{ r.customer_name }}', {{ r.remaining }})">
+                还款
+              </button>
+              {% endif %}
+              <form id="del-{{ r.id }}" action="/receivables/{{ r.id }}/delete" method="POST" style="display:inline">
+                <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('确定删除此挂账记录？', 'del-{{ r.id }}')">删除</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted" style="padding:30px;">暂无挂账记录</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Receivable Modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>新增挂账</h3>
+      <button class="modal-close" onclick="closeModal('addModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="/receivables/new">
+        <div class="form-group">
+          <label>客户姓名</label>
+          <input type="text" name="customer_name" class="form-control" required placeholder="例: 张总">
+        </div>
+        <div class="form-group">
+          <label>挂账金额 (¥)</label>
+          <input type="number" name="amount" class="form-control" step="0.01" min="0.01" required placeholder="0.00">
+        </div>
+        <div class="form-group">
+          <label>约定还款日</label>
+          <input type="date" name="due_date" class="form-control">
+        </div>
+        <div class="form-group">
+          <label>备注</label>
+          <textarea name="notes" class="form-control" placeholder="记一下是哪个客户、哪次消费"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">添加</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('addModal')">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Repay Modal -->
+<div class="modal-overlay" id="repayModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>登记还款</h3>
+      <button class="modal-close" onclick="closeModal('repayModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="" id="repayForm">
+        <p style="margin-bottom:14px;color:var(--gray-600);">
+          客户: <strong id="repayCustomer"></strong><br>
+          剩余未还: <strong id="repayRemaining" style="color:var(--danger);"></strong>
+        </p>
+        <div class="form-group">
+          <label>还款金额 (¥)</label>
+          <input type="number" name="amount" class="form-control" step="0.01" min="0.01" required placeholder="0.00" id="repayAmount">
+        </div>
+        <div class="form-group">
+          <label>到账账户</label>
+          <select name="bank_account_id" class="form-control">
+            <option value="">选择账户</option>
+            {% for a in accounts %}
+            <option value="{{ a.id }}">
+              {% if a.account_type == 'bank' %}🏦{% elif a.account_type == 'cash' %}💵{% else %}📱{% endif %}
+              {{ a.name }} (余额: ¥{{ "%.2f"|format(a.balance) }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>还款日期</label>
+          <input type="date" name="date" class="form-control" value="{{ today }}">
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-success">确认还款</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('repayModal')">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openRepayModal(id, customer, remaining) {
+  document.getElementById('repayForm').action = '/receivables/' + id + '/repay';
+  document.getElementById('repayCustomer').textContent = customer;
+  document.getElementById('repayRemaining').textContent = '¥' + remaining.toFixed(2);
+  document.getElementById('repayAmount').max = remaining;
+  openModal('repayModal');
+}
+</script>
+{% endblock %}
