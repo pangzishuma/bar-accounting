@@ -2,7 +2,8 @@ from flask import Flask, render_template, request, redirect, url_for, jsonify, f
 from datetime import date, datetime, timedelta
 import os
 
-from models import db, BankAccount, Category, Supplier, Transaction, Customer, Receivable, Repayment
+from models import db, BankAccount, Category, Supplier, Transaction, Customer, Receivable, Repayment, JournalEntry
+import accounting
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'bar-accounting-secret-key-2026'
@@ -23,21 +24,22 @@ with app.app_context():
 # ─── Helpers ────────────────────────────────────────────────────────────────
 
 def update_account_balance(account_id):
-    """Recalculate account balance from all income/expense/transfer transactions."""
+    """Recalculate account balance using the double-entry Ledger."""
     account = BankAccount.query.get(account_id)
     if not account:
         return
-    income = db.session.query(db.func.coalesce(db.func.sum(Transaction.amount), 0))\
-        .filter(Transaction.bank_account_id == account_id, Transaction.trans_type == 'income').scalar()
-    expense = db.session.query(db.func.coalesce(db.func.sum(Transaction.amount), 0))\
-        .filter(Transaction.bank_account_id == account_id, Transaction.trans_type == 'expense').scalar()
-    transfer_out = db.session.query(db.func.coalesce(db.func.sum(Transaction.amount), 0))\
-        .filter(Transaction.bank_account_id == account_id, Transaction.trans_type == 'transfer').scalar()
-    transfer_in = db.session.query(db.func.coalesce(db.func.sum(Transaction.amount), 0))\
-        .filter(Transaction.to_account_id == account_id, Transaction.trans_type == 'transfer').scalar()
-    repayments = db.session.query(db.func.coalesce(db.func.sum(Repayment.amount), 0))\
-        .filter(Repayment.bank_account_id == account_id).scalar()
-    account.balance = income - expense - transfer_out + transfer_in + repayments
+    code = f"{accounting.ACCOUNT_CODE_PREFIX['bank']}_{account.id}"
+    rows = JournalEntry.query.with_entities(
+        JournalEntry.account_code,
+        JournalEntry.dr_amount,
+        JournalEntry.cr_amount,
+    ).all()
+    ledger = accounting.Ledger([
+        {"account_code": r.account_code, "dr_amount": r.dr_amount,
+         "cr_amount": r.cr_amount, "account_type": "ASSET"}
+        for r in rows
+    ])
+    account.balance = round(ledger.get_balance(code), 2)
     db.session.commit()
 
 
@@ -182,6 +184,7 @@ def transaction_new():
         db.session.add(t)
         db.session.commit()
 
+        sync_journal_for_transaction(t)
         if bank_acct_id:
             update_account_balance(bank_acct_id)
 
@@ -227,6 +230,7 @@ def transaction_edit(id):
 
         db.session.commit()
 
+        sync_journal_for_transaction(t)
         if old_account_id:
             update_account_balance(old_account_id)
         if t.bank_account_id and t.bank_account_id != old_account_id:
@@ -247,6 +251,7 @@ def transaction_edit(id):
 def transaction_delete(id):
     t = Transaction.query.get_or_404(id)
     acct_id = t.bank_account_id
+    delete_journal_for_transaction(id)
     db.session.delete(t)
     db.session.commit()
     if acct_id:
@@ -259,7 +264,7 @@ def transaction_delete(id):
 
 @app.route('/accounts')
 def accounts():
-    accounts = BankAccount.query.order_by(BankAccount.account_type, BankAccount.name).all()
+    accounts = BankAccount.query.filter_by(is_active=True).order_by(BankAccount.account_type, BankAccount.name).all()
     return render_template('accounts.html', accounts=accounts)
 
 
@@ -453,6 +458,7 @@ def receivable_repay(id):
         r.status = 'partial'
     db.session.commit()
 
+    sync_journal_for_repayment(repay)
     if bank_acct_id:
         update_account_balance(bank_acct_id)
 
@@ -506,6 +512,7 @@ def transfer():
         db.session.add(t)
         db.session.commit()
 
+        sync_journal_for_transfer_txn(t, source, dest)
         update_account_balance(source_id)
         update_account_balance(dest_id)
 
@@ -726,6 +733,11 @@ def api_transaction_create():
 
     if amount <= 0:
         return json_error('金额必须大于0')
+    # Server-side balance check for expenses
+    if ttype == 'expense' and bank_acct_id:
+        acct = BankAccount.query.get(bank_acct_id)
+        if acct and acct.balance < amount:
+            return json_error(f'账户余额不足 ({acct.name}: ¥{acct.balance:.2f})')
 
     t = Transaction(
         date=trans_date, trans_type=ttype, category_id=cat_id,
@@ -736,6 +748,7 @@ def api_transaction_create():
     db.session.add(t)
     db.session.commit()
 
+    sync_journal_for_transaction(t)
     if bank_acct_id:
         update_account_balance(bank_acct_id)
 
@@ -765,6 +778,7 @@ def api_transaction_update(id):
     t.description = data.get('description', t.description)
     db.session.commit()
 
+    sync_journal_for_transaction(t)
     if old_acct:
         update_account_balance(old_acct)
     if t.bank_account_id and t.bank_account_id != old_acct:
@@ -777,6 +791,7 @@ def api_transaction_update(id):
 def api_transaction_delete(id):
     t = Transaction.query.get_or_404(id)
     acct_id = t.bank_account_id
+    delete_journal_for_transaction(id)
     db.session.delete(t)
     db.session.commit()
     if acct_id:
@@ -788,7 +803,7 @@ def api_transaction_delete(id):
 
 @app.route('/api/accounts', methods=['GET'])
 def api_accounts_list():
-    accounts = BankAccount.query.order_by(BankAccount.account_type, BankAccount.name).all()
+    accounts = BankAccount.query.filter_by(is_active=True).order_by(BankAccount.account_type, BankAccount.name).all()
     return jsonify([a.to_dict() for a in accounts])
 
 
@@ -798,15 +813,24 @@ def api_account_create():
     name = data.get('name', '').strip()
     if not name:
         return json_error('账户名称不能为空')
+    init_balance = float(data.get('balance', 0))
     a = BankAccount(
         name=name,
         bank_name=data.get('bank_name', ''),
         card_no=data.get('card_no', ''),
         account_type=data.get('account_type', 'bank'),
-        balance=float(data.get('balance', 0))
+        balance=init_balance
     )
     db.session.add(a)
     db.session.commit()
+    # Create opening balance journal entry
+    if init_balance > 0:
+        code_bank = f"{accounting.ACCOUNT_CODE_PREFIX['bank']}_{a.id}"
+        today = date.today()
+        db.session.add(JournalEntry(account_code=code_bank, dr_amount=init_balance, cr_amount=0.0, entry_date=today, narration=f'期初余额: {name}'))
+        db.session.add(JournalEntry(account_code=accounting.ACCT_OPENING, dr_amount=0.0, cr_amount=init_balance, entry_date=today, narration=f'期初余额: {name}'))
+        db.session.commit()
+        update_account_balance(a.id)
     return jsonify(a.to_dict()), 201
 
 
@@ -825,8 +849,10 @@ def api_account_update(id):
 @app.route('/api/accounts/<int:id>', methods=['DELETE'])
 def api_account_delete(id):
     a = BankAccount.query.get_or_404(id)
-    if a.transactions.count() > 0:
-        return json_error('该账户下有交易记录，无法删除')
+    for t in Transaction.query.filter_by(bank_account_id=id).all():
+        t.bank_account_id = None
+    for t in Transaction.query.filter_by(to_account_id=id).all():
+        t.to_account_id = None
     db.session.delete(a)
     db.session.commit()
     return jsonify({'message': '已删除'})
@@ -864,8 +890,8 @@ def api_category_update(id):
 @app.route('/api/categories/<int:id>', methods=['DELETE'])
 def api_category_delete(id):
     c = Category.query.get_or_404(id)
-    if c.transactions.count() > 0:
-        return json_error('该分类下有交易记录，不能删除')
+    for t in Transaction.query.filter_by(category_id=id).all():
+        t.category_id = None
     db.session.delete(c)
     db.session.commit()
     return jsonify({'message': '已删除'})
@@ -913,8 +939,8 @@ def api_supplier_update(id):
 @app.route('/api/suppliers/<int:id>', methods=['DELETE'])
 def api_supplier_delete(id):
     s = Supplier.query.get_or_404(id)
-    if s.transactions.count() > 0:
-        return json_error('该供应商有关联交易，无法删除')
+    for t in Transaction.query.filter_by(supplier_id=id).all():
+        t.supplier_id = None
     db.session.delete(s)
     db.session.commit()
     return jsonify({'message': '已删除'})
@@ -981,6 +1007,7 @@ def api_receivable_repay(id):
     r.status = 'paid' if r.repaid_amount >= r.amount else 'partial'
     db.session.commit()
 
+    sync_journal_for_repayment(repay)
     if bank_acct_id:
         update_account_balance(bank_acct_id)
 
@@ -1012,6 +1039,8 @@ def api_transfer():
         return json_error('金额必须大于0')
 
     source = db.session.get(BankAccount, source_id)
+    if source and source.balance < amount:
+        return json_error(f'转出账户余额不足 ({source.name}: ¥{source.balance:.2f})')
     dest = db.session.get(BankAccount, dest_id)
     if not source or not dest:
         return json_error('账户不存在')
@@ -1026,6 +1055,7 @@ def api_transfer():
     db.session.add(t)
     db.session.commit()
 
+    sync_journal_for_transfer_txn(t, source, dest)
     update_account_balance(source_id)
     update_account_balance(dest_id)
 
@@ -1086,6 +1116,230 @@ def api_reports():
 
 
 # ─── Categories ───────────────────────────────────────────────────
+# ─── Main ───────────────────────────────────────────────────────────────────
+
+# ─── 复式记账 Helpers ────────────────────────────────────────────────────────
+
+
+def _get_chart():
+    """从当前数据库动态构建科目表。"""
+    from models import BankAccount, Category
+    banks = BankAccount.query.filter_by(is_active=True).all()
+    incomes = Category.query.filter_by(trans_type='income', is_active=True).all()
+    expenses = Category.query.filter_by(trans_type='expense', is_active=True).all()
+    return accounting.build_chart(banks, incomes, expenses)
+
+
+def sync_journal_for_transaction(trans):
+    """为一条 Transaction 创建或更新对应分录（JournalEntry）。
+    先删除旧分录再重新插入。"""
+    JournalEntry.query.filter_by(transaction_id=trans.id).delete()
+    bank_account = BankAccount.query.get(trans.bank_account_id)
+    category = Category.query.get(trans.category_id)
+    if not bank_account or not category:
+        db.session.commit()
+        return
+
+    if trans.trans_type == 'income':
+        pairs = accounting.journal_for_income(trans, bank_account, category)
+    elif trans.trans_type == 'expense':
+        pairs = accounting.journal_for_expense(trans, bank_account, category)
+    else:
+        db.session.commit()
+        return
+
+    desc = trans.description or (category.name if category else '')
+    for acct_code, dr, cr in pairs:
+        db.session.add(JournalEntry(
+            transaction_id=trans.id,
+            account_code=acct_code,
+            dr_amount=dr,
+            cr_amount=cr,
+            entry_date=trans.date,
+            narration=desc,
+        ))
+    db.session.commit()
+
+
+def sync_journal_for_repayment(repay):
+    """为还款创建对应分录。"""
+    bank_account = BankAccount.query.get(repay.bank_account_id)
+    if not bank_account:
+        return
+    JournalEntry.query.filter_by(transaction_id=-repay.id).delete()
+    pairs = accounting.journal_for_repayment(repay, bank_account)
+    for acct_code, dr, cr in pairs:
+        db.session.add(JournalEntry(
+            transaction_id=-repay.id,
+            account_code=acct_code,
+            dr_amount=dr,
+            cr_amount=cr,
+            entry_date=repay.date,
+            narration=f'还款: {repay.receivable.customer_name if repay.receivable else ""}',
+        ))
+    db.session.commit()
+
+
+
+def sync_journal_for_transfer_txn(trans, from_account, to_account):
+    """为转账创建对应分录：借 目标账户，贷 来源账户"""
+    JournalEntry.query.filter_by(transaction_id=trans.id).delete()
+    pairs = accounting.journal_for_transfer(trans, from_account, to_account)
+    for acct_code, dr, cr in pairs:
+        db.session.add(JournalEntry(
+            transaction_id=trans.id,
+            account_code=acct_code,
+            dr_amount=dr,
+            cr_amount=cr,
+            entry_date=trans.date,
+            narration=trans.description or f'转账: {from_account.name} → {to_account.name}',
+        ))
+    db.session.commit()
+
+
+def delete_journal_for_transaction(trans_id):
+    JournalEntry.query.filter_by(transaction_id=trans_id).delete()
+    db.session.commit()
+
+
+def get_ledger():
+    """构建包含 account_type 的 Ledger 实例。"""
+    chart = _get_chart()
+    rows = JournalEntry.query.all()
+    return accounting.Ledger([{
+        "account_code": r.account_code,
+        "dr_amount": r.dr_amount,
+        "cr_amount": r.cr_amount,
+        "account_type": accounting.get_account_type(chart, r.account_code),
+    } for r in rows])
+
+
+# ─── Accounting API ─────────────────────────────────────────────────────────
+
+
+@app.route('/api/accounting/chart')
+def api_accounting_chart():
+    """返回当前科目表。"""
+    chart = _get_chart()
+    return jsonify(chart)
+
+
+@app.route('/api/accounting/journal-entries')
+def api_accounting_journal():
+    """返回所有分录（可按日期筛选）。"""
+    q = JournalEntry.query
+    date_from = request.args.get('date_from')
+    date_to = request.args.get('date_to')
+    if date_from:
+        q = q.filter(JournalEntry.entry_date >= date.fromisoformat(date_from))
+    if date_to:
+        q = q.filter(JournalEntry.entry_date <= date.fromisoformat(date_to))
+    rows = q.order_by(JournalEntry.entry_date, JournalEntry.id).all()
+    chart = _get_chart()
+    return jsonify([{
+        'id': r.id,
+        'account_code': r.account_code,
+        'account_name': chart.get(r.account_code, {}).get('name', r.account_code),
+        'dr_amount': r.dr_amount,
+        'cr_amount': r.cr_amount,
+        'entry_date': r.entry_date.isoformat(),
+        'narration': r.narration,
+    } for r in rows])
+
+
+@app.route('/api/accounting/trial-balance')
+def api_trial_balance():
+    """试算平衡表。"""
+    ledger = get_ledger()
+    tb = ledger.get_trial_balance()
+    chart = _get_chart()
+    for item in tb:
+        item['account_name'] = chart.get(item['account_code'], {}).get('name', item['account_code'])
+    total_dr = sum(item['dr_total'] for item in tb)
+    total_cr = sum(item['cr_total'] for item in tb)
+    return jsonify({
+        'items': tb,
+        'total_dr': round(total_dr, 2),
+        'total_cr': round(total_cr, 2),
+        'balanced': round(total_dr, 2) == round(total_cr, 2),
+    })
+
+
+@app.route('/api/accounting/balance-sheet')
+def api_balance_sheet():
+    """资产负债表（按科目类型分组）。"""
+    ledger = get_ledger()
+    chart = _get_chart()
+    bs = ledger.get_balance_sheet(chart)
+    return jsonify(bs)
+
+
+
+@app.route('/api/accounting/migrate', methods=['POST'])
+def api_accounting_migrate():
+    """为已有交易回填分录（幂等：会先清空再重建）。"""
+    JournalEntry.query.delete()
+
+    count = 0
+    # 1. Income / Expense transactions
+    for t in Transaction.query.filter(Transaction.trans_type.in_(['income', 'expense'])).all():
+        try:
+            sync_journal_for_transaction(t)
+            count += 1
+        except Exception:
+            pass
+
+    # 2. Transfers
+    for t in Transaction.query.filter_by(trans_type='transfer').all():
+        try:
+            source = BankAccount.query.get(t.bank_account_id)
+            dest = BankAccount.query.get(t.to_account_id)
+            if source and dest:
+                sync_journal_for_transfer_txn(t, source, dest)
+                count += 1
+        except Exception:
+            pass
+
+    # 3. Repayments
+    for r in Repayment.query.all():
+        try:
+            sync_journal_for_repayment(r)
+            count += 1
+        except Exception:
+            pass
+
+    # 4. Rebuild account balances
+    for ba in BankAccount.query.all():
+        update_account_balance(ba.id)
+
+    return jsonify({'message': f'迁移完成，共处理 {count} 条记录', 'count': count})
+
+
+@app.route('/api/reset-all', methods=['POST'])
+def api_reset_all():
+    """清空所有业务数据，重置账户余额为 0（保留分类、账户结构）。"""
+    try:
+        # 1. 删除分录
+        JournalEntry.query.delete()
+        # 2. 删除还款
+        Repayment.query.delete()
+        # 3. 删除挂账
+        Receivable.query.delete()
+        # 4. 删除流水
+        Transaction.query.delete()
+        # 5. 账户余额归零
+        for a in BankAccount.query.all():
+            a.balance = 0.0
+        db.session.commit()
+        return jsonify({
+            'message': '系统初始化完成，所有经营数据已清空，账户余额归零',
+            'counts': {}
+        })
+    except Exception as e:
+        db.session.rollback()
+        return json_error(f'初始化失败: {str(e)}')
+
+
 # ─── Main ───────────────────────────────────────────────────────────────────
 
 if __name__ == '__main__':

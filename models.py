@@ -4,6 +4,18 @@ from datetime import datetime, date
 db = SQLAlchemy()
 
 
+class JournalEntry(db.Model):
+    __tablename__ = 'journal_entries'
+    id = db.Column(db.Integer, primary_key=True)
+    transaction_id = db.Column(db.Integer, db.ForeignKey('transactions.id', ondelete='SET NULL'), nullable=True)
+    account_code = db.Column(db.String(50), nullable=False)
+    dr_amount = db.Column(db.Float, default=0.0)
+    cr_amount = db.Column(db.Float, default=0.0)
+    entry_date = db.Column(db.Date, nullable=False)
+    narration = db.Column(db.Text, default='')
+    created_at = db.Column(db.DateTime, default=datetime.now)
+
+
 class BankAccount(db.Model):
     __tablename__ = 'bank_accounts'
     id = db.Column(db.Integer, primary_key=True)
